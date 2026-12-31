@@ -42,15 +42,26 @@ async function build() {
       const c = new THREE.Box3(); for (const o of live.tower) c.union(o.geometry.boundingBox); live.tw = pivot(live.tower, c.getCenter(v3())); const k = new THREE.Box3(); for (const o of live.orbit) k.union(o.geometry.boundingBox); live.or = pivot(live.orbit, k.getCenter(v3())); scene.add(live.tw, live.or); live.db = live.debris.map(([o, p], i) => { const g = pivot(o, p); g.userData.s = i * 2.399; scene.add(g); return g; });
     }
   }));
-  scene.add(water.river, far(embers())); $('#load').classList.add('off'); ready = true; window.READY = true; panel?.wake();
+  scene.add(water.river, far(embers())); $('#load').classList.add('off'); ready = true; window.READY = true; panel?.wake(); if (panel && matchMedia('(pointer: coarse)').matches) { const h = $('#hint'); h.classList.add('on'); const off = () => h.classList.remove('on'); setTimeout(off, 6000); cv.addEventListener('pointermove', off, { once: true }); }
 }
 // camera: the artbook frame, a slight mouse turn within the limits where the scene does not show its back side
 const orbit = Q.has('face') ? makeOrbit(cv, camera, Q, () => hero) : null; if (orbit) { camera.near = .05; camera.updateProjectionMatrix(); }
 const RAD = Math.PI / 180, limit = () => { view.ty = THREE.MathUtils.clamp(view.ty, -S.yaw * RAD, S.yaw * RAD); view.tp = THREE.MathUtils.clamp(view.tp, -S.down * RAD, S.up * RAD); view.td = THREE.MathUtils.clamp(view.td, S.zoom, 1); };      // the settings define the camera limits
-const view = { y: 0, p: 0, d: 1, ty: 0, tp: 0, td: 1, mx: 0, my: 0 }; let drag = null;
-cv.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY, view.ty, view.tp]; cv.setPointerCapture(e.pointerId); });
-cv.addEventListener('pointermove', e => { view.mx = e.clientX / innerWidth * 2 - 1; view.my = e.clientY / innerHeight * 2 - 1; if (drag) { view.ty = drag[2] - (e.clientX - drag[0]) * Math.max(.0007, S.yaw * RAD * .0078); view.tp = drag[3] + (e.clientY - drag[1]) * Math.max(.0006, (S.up + S.down) * RAD * .007); limit(); } });
-addEventListener('pointerup', () => drag = null); cv.addEventListener('dblclick', () => { view.ty = view.tp = 0; view.td = 1; }); cv.addEventListener('wheel', e => { e.preventDefault(); view.td *= 1 + e.deltaY * .0008; limit(); }, { passive: false });
+const view = { y: 0, p: 0, d: 1, ty: 0, tp: 0, td: 1, mx: 0, my: 0 };
+// one finger or the mouse turns the camera, two fingers zoom, a double tap or a double click resets the view
+const pts = new Map(), home = () => { view.ty = view.tp = 0; view.td = 1; }; let drag = null, pinch = null, tap = null, last = [-9999, 0, 0];
+const spread = p => Math.max(Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), 1), grab = () => { const p = [...pts.values()]; drag = p.length === 1 ? [...p[0], view.ty, view.tp] : null; pinch = p.length === 2 ? [spread(p), view.td] : null; };
+cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); grab(); tap = e.pointerType !== 'mouse' && pts.size === 1 ? [e.timeStamp, e.clientX, e.clientY] : null; });
+cv.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') { view.mx = e.clientX / innerWidth * 2 - 1; view.my = e.clientY / innerHeight * 2 - 1; } if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (tap && Math.hypot(e.clientX - tap[1], e.clientY - tap[2]) > 12) tap = null;
+  if (pinch) view.td = pinch[1] * pinch[0] / spread([...pts.values()]); else if (drag) { view.ty = drag[2] - (e.clientX - drag[0]) * Math.max(.0007, S.yaw * RAD * .0078); view.tp = drag[3] + (e.clientY - drag[1]) * Math.max(.0006, (S.up + S.down) * RAD * .007); } limit();
+});
+const drop = e => {
+  if (!pts.delete(e.pointerId)) return; grab(); if (e.type !== 'pointerup' || !tap || e.timeStamp - tap[0] > 300) { tap = null; return; }
+  if (tap[0] - last[0] < 400 && Math.hypot(tap[1] - last[1], tap[2] - last[2]) < 40) { home(); last = [-9999, 0, 0]; } else last = tap; tap = null;
+};
+addEventListener('pointerup', drop); addEventListener('pointercancel', drop); cv.addEventListener('dblclick', home); cv.addEventListener('wheel', e => { e.preventDefault(); view.td *= 1 + e.deltaY * .0008; limit(); }, { passive: false });
 const REELS = 1.10;                                                        // Reels is narrower than the artwork: take a little more height, so the staff and the cloak do not touch the edges and the Reels buttons land on sky and water
 function look(still) {
   const k = still ? 1 : .07; view.y += (view.ty + (still ? 0 : view.mx * .012 * S.sway) - view.y) * k; view.p += (view.tp + (still ? 0 : view.my * .006 * S.sway) - view.p) * k; view.d += (view.td - view.d) * k;

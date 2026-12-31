@@ -7,6 +7,7 @@ A living painted 3D scene in the browser. Made with Blender and three.js.
 ![Evensong](preview.jpg)
 
 - Drag to look around, scroll to zoom, double-click to reset the view.
+- On a phone: drag to look around, pinch to zoom, double-tap to reset, tap to show **Settings**.
 - Press `H` or the **Settings** button to change the fire, wind, water, staff, camera, colour and frame format.
 - **Save** keeps your settings in this browser only. **Original look** brings the published look back.
 
